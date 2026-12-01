@@ -1232,6 +1232,7 @@ footer .ver { color: #9ca3af; }
   .pa-formatar .pa-tit { display: none; }
   .pa-formatar .pa-linha { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
 }
+.pa-inline.pa-inline-par { white-space: pre-wrap; overflow-wrap: anywhere; word-break: normal; }
 .pa-inline { position: absolute; z-index: 5; transform-origin: 0 0; margin: 0; padding: 0 2px; border: 1.5px solid #1a73e8; border-radius: 2px; box-shadow: 0 0 0 3px rgba(26,115,232,0.25); outline: none; font-family: Helvetica, Arial, sans-serif; line-height: 1.18; resize: none; overflow: hidden; white-space: pre; box-sizing: content-box; caret-color: #1a73e8; }
 .pa-palco.pa-zoom { overflow: auto; align-items: flex-start; justify-content: flex-start; -webkit-overflow-scrolling: touch; }
 .pa-palco.pa-zoom #paCanvas { margin: auto; flex-shrink: 0; }
@@ -13004,6 +13005,24 @@ function paDesenharObj(g, o, BW, BH) {
     g.textBaseline = 'top';
     if (o.auto) { g.textAlign = 'center'; linhas.forEach((l, i) => g.fillText(l, 0, -linhas.length * px * 0.61 + i * px * 1.22)); }
     else linhas.forEach((l, i) => paLinhaTexto(g, l, o, W, -H / 2 + px * 0.12 + i * px * E, px, px * 0.2, px * 0.9));
+  } else if (o.t === 'troca' && o.wrap) {
+    // parágrafo trocado: tapa o original e escreve o novo com quebra de linha automática na mesma largura
+    const px = o.fs * BW, pad = (o.padx || 0) * BW, fs0 = o.fs0 || o.fs;
+    g.fillStyle = o.fundo || '#ffffff'; g.fillRect(-W / 2, -H / 2, W, H);
+    g.fillStyle = o.cor || '#111';
+    g.font = paFonteCss(o, px);
+    g.textBaseline = 'alphabetic';
+    const E = o.entre || 1.18, L = paQuebrar(g, o.txt, W - pad * 2);
+    const y0 = -H / 2 + (o.asc != null ? o.asc * o.fs / fs0 * BW : px * 0.95 + pad);
+    L.forEach((l, i) => {
+      const y = y0 + i * px * E;
+      if (o.alinha === 'justify' && !l.fim && !l.corte && / /.test(l.t)) {
+        const pal = l.t.split(' '), soma = pal.reduce((s, w) => s + g.measureText(w).width, 0), esp = (W - pad * 2 - soma) / (pal.length - 1);
+        let x = -W / 2 + pad; g.textAlign = 'left';
+        pal.forEach(w => { g.fillText(w, x, y); x += g.measureText(w).width + esp; });
+        if (o.sub) { g.save(); g.strokeStyle = g.fillStyle; g.lineWidth = Math.max(1, px * 0.06); g.beginPath(); g.moveTo(-W / 2 + pad, y + px * 0.12); g.lineTo(W / 2 - pad, y + px * 0.12); g.stroke(); g.restore(); }
+      } else paLinhaTexto(g, l.t, o.alinha === 'justify' ? Object.assign({}, o, { alinha: 'left' }) : o, W, y, px, pad, px * 0.12);
+    });
   } else if (o.t === 'troca') {
     // texto do documento trocado: tapa o antigo com a cor do fundo e escreve o novo no mesmo sítio
     const px = o.fs * BW, linhas = String(o.txt || '').split('\n');
@@ -13081,6 +13100,106 @@ async function paCarregarPagina() {
 }
 // Textos da página, com a caixa de cada um no referencial base (px):
 // 1) o texto que vem dentro do PDF; 2) se não houver (documento digitalizado / foto), reconhece as letras da imagem (OCR)
+/* --- Parágrafos (como as caixas de texto do Adobe) ---
+   O PDF guarda o texto aos pedaços. Juntam-se em linhas (mesma linha de base, próximos) e as linhas
+   em parágrafos (mesmo tamanho de letra, alinhadas, espaço entre linhas normal). Uma linha que chega
+   perto da margem direita continua na seguinte (quebra "suave"); as outras são mudança de linha. */
+function paBlocos(itens) {
+  const its = itens.slice().sort((a, b) => (a.base[1] - b.base[1]) || (a.x0 - b.x0));
+  const linhas = [];
+  its.forEach(it => {
+    const L = linhas.find(l => Math.abs(l.base - it.base[1]) < Math.min(l.fh, it.fh) * 0.4 && Math.abs(l.fh - it.fh) < Math.max(l.fh, it.fh) * 0.3
+      && it.x0 - l.x1 < Math.max(l.fh, it.fh) * 1.1 && it.x1 > l.x0);
+    if (!L) { linhas.push({ str: it.str, x0: it.x0, x1: it.x1, y0: it.y0, y1: it.y1, base: it.base[1], fh: it.fh, fonte: it.fonte, bold: it.bold, ocr: it.ocr, n: 1 }); return; }
+    const gap = it.x0 - L.x1;
+    if (it.x0 >= L.x1 - L.fh * 0.05) L.str += (gap > L.fh * 0.12 && !/\s$/.test(L.str) && !/^\s/.test(it.str) ? ' ' : '') + it.str;
+    else L.str = it.str + (/\s$/.test(it.str) ? '' : ' ') + L.str;
+    L.x0 = Math.min(L.x0, it.x0); L.x1 = Math.max(L.x1, it.x1); L.y0 = Math.min(L.y0, it.y0); L.y1 = Math.max(L.y1, it.y1);
+    L.bold = L.bold && it.bold; L.n++;
+  });
+  linhas.forEach(l => { l.str = l.str.replace(/\s+/g, ' ').trim(); });
+  linhas.sort((a, b) => a.base - b.base || a.x0 - b.x0);
+  const blocos = [];
+  linhas.filter(l => l.str).forEach(l => {
+    const b = blocos.find(B => {
+      const u = B.linhas[B.linhas.length - 1], d = l.base - u.base;
+      return d > u.fh * 0.8 && d < u.fh * 1.5 && Math.abs(u.fh - l.fh) < u.fh * 0.15 && !!u.bold === !!l.bold
+        && (Math.abs(l.x0 - B.x0) < l.fh * 1.6 || Math.abs((l.x0 + l.x1) / 2 - (B.x0 + B.x1) / 2) < l.fh * 0.8)
+        && l.x0 < B.x1 && l.x1 > B.x0 && !blocos.some(C => C !== B && C.y0 > u.base && C.y0 < l.base && C.x0 < l.x1 && C.x1 > l.x0);
+    });
+    if (!b) { blocos.push({ linhas: [l], x0: l.x0, x1: l.x1, y0: l.y0, y1: l.y1, fh: l.fh, fonte: l.fonte, bold: l.bold, ocr: l.ocr }); return; }
+    b.linhas.push(l); b.x0 = Math.min(b.x0, l.x0); b.x1 = Math.max(b.x1, l.x1); b.y1 = Math.max(b.y1, l.y1);
+  });
+  blocos.forEach(b => {
+    const L = b.linhas, n = L.length;
+    b.str = L.map((l, i) => {
+      if (i === n - 1) return l.str;
+      // fim de frase seguido de maiúscula/número = mudança de linha verdadeira
+      const suave = l.x1 >= b.x1 - b.fh * 2.5 && !/[:;]$/.test(l.str) && !(/[.!?]$/.test(l.str) && /^[A-ZÀ-Ý0-9•–-]/.test(L[i + 1].str));
+      if (!suave) return l.str + '\n';
+      if (/[A-Za-zÀ-ÿ]-$/.test(l.str) && /^[a-zà-ÿ]/.test(L[i + 1].str)) return l.str.slice(0, -1);
+      return l.str + ' ';
+    }).join('');
+    b.base = [b.x0, L[0].base];
+    b.entre = n > 1 ? Math.min(2.2, Math.max(1, (L[n - 1].base - L[0].base) / (n - 1) / b.fh)) : 1.18;
+    const esq = Math.max(...L.map(l => l.x0)) - Math.min(...L.map(l => l.x0)), dir = Math.max(...L.map(l => l.x1)) - Math.min(...L.map(l => l.x1));
+    const cen = Math.max(...L.map(l => (l.x0 + l.x1) / 2)) - Math.min(...L.map(l => (l.x0 + l.x1) / 2));
+    b.alinha = n < 2 ? 'left' : esq < b.fh * 0.6 ? (n > 2 && L.slice(0, -1).every(l => l.x1 >= b.x1 - b.fh * 0.8) ? 'justify' : 'left')
+      : cen < b.fh * 0.6 ? 'center' : dir < b.fh * 0.6 ? 'right' : 'left';
+  });
+  return blocos;
+}
+async function paBlocosTexto() {
+  const lista = await paItensTexto();
+  if (pa.itens && pa.itens.lista === lista) return pa.itens.blocos || (pa.itens.blocos = paBlocos(lista));
+  return paBlocos(lista);
+}
+// Parte um texto em linhas que cabem na largura (palavras inteiras; palavras enormes partem-se)
+function paQuebrar(g, txt, larg) {
+  const out = [];
+  String(txt || '').split('\n').forEach(par => {
+    const pal = par.split(/ +/); let l = '';
+    if (!par.length) { out.push({ t: '', fim: true }); return; }
+    pal.forEach(w => {
+      const tenta = l ? l + ' ' + w : w;
+      if (g.measureText(tenta).width <= larg || !l) {
+        if (!l && g.measureText(w).width > larg) { // palavra maior do que a largura
+          let parte = '';
+          [...w].forEach(c => { if (parte && g.measureText(parte + c).width > larg) { out.push({ t: parte, fim: false, corte: true }); parte = c; } else parte += c; });
+          l = parte;
+        } else l = tenta;
+      } else { out.push({ t: l, fim: false }); l = w; }
+    });
+    out.push({ t: l, fim: true });
+  });
+  return out;
+}
+// Texto que se adapta (parágrafo): recalcula as linhas e a altura; se não couber até ao texto de baixo,
+// a letra encolhe um pouco (até 75%). O canto de cima à esquerda fica no mesmo sítio.
+function paAjustarBloco(o) {
+  if (!o.wrap) return;
+  const g = paMedirTexto.g || (paMedirTexto.g = document.createElement('canvas').getContext('2d'));
+  const BW = pa.BW, topo = o.cy * pa.BH - o.h * BW / 2, esq = o.cx * BW - o.w * BW / 2;
+  const fs0 = o.fs0 || o.fs, E = o.entre || 1.18, pad = (o.padx || 0) * BW;
+  const altura = fs => {
+    const px = fs * BW; g.font = paFonteCss(o, px);
+    const n = paQuebrar(g, o.txt, o.w * BW - pad * 2).length;
+    return (o.asc != null ? o.asc * fs / fs0 * BW : px * 0.95 + pad) + (n - 1) * px * E + (o.descB != null ? o.descB * fs / fs0 * BW : px * 0.3 + pad);
+  };
+  // texto de uma só linha: primeiro alarga para a direita (até ao texto do lado / margem), depois passa para baixo
+  if (o.wMax && o.w0) {
+    g.font = paFonteCss(o, fs0 * BW);
+    const larg = Math.max(...String(o.txt || '').split('\n').map(l => g.measureText(l).width)) + pad * 2 + fs0 * BW * 0.1;
+    o.w = Math.max(o.w0, Math.min(o.wMax, larg / BW));
+  }
+  let fs = fs0, h = altura(fs);
+  const lim = o.hMax ? o.hMax * BW : Infinity;
+  while (h > lim && fs > fs0 * 0.76) { fs *= 0.96; h = altura(fs); }
+  o.fs = fs;
+  o.h = Math.max(o.h0 || 0, h / BW);
+  o.cy = (topo + o.h * BW / 2) / pa.BH;
+  o.cx = (esq + o.w * BW / 2) / BW; // a margem esquerda não sai do sítio
+}
 async function paItensTexto() {
   const idx = pa.idx, BW = pa.BW;
   if (pa.itens && pa.itens.idx === idx && pa.itens.BW === BW) return pa.itens.lista;
@@ -13245,12 +13364,14 @@ async function paTrocarTexto(x, y, x1, y1) {
   const p = pe.paginas[pa.idx], arrastou = x1 != null && (Math.abs(x1 - x) > 6 || Math.abs(y1 - y) > 6);
   let item = null;
   if (!arrastou) {
-    const ja = paAcertar(x, y);
-    if (ja && (ja.t === 'troca' || ja.t === 'texto')) { pa.sel = ja.id; paDesenhar(); return paEditarTexto(); } // já escrito: muda outra vez
+    // já escrito: muda outra vez (só se o toque for mesmo dentro dele; perto da borda ganha o texto do documento tocado)
+    const ja = paAcertar(x, y), dentro = ja && (() => { const l = paLocal(ja, x, y); return Math.abs(l.x) <= l.k.w / 2 + 2 && Math.abs(l.y) <= l.k.h / 2 + 2; })();
+    if (ja && (ja.t === 'troca' || ja.t === 'texto') && dentro) { pa.sel = ja.id; paDesenhar(); return paEditarTexto(); }
     const b = paVistaParaBase(x, y), pad = pa.BW / 300;
-    const itens = await paItensTexto();
-    item = itens.find(it => b.x >= it.x0 - pad && b.x <= it.x1 + pad && b.y >= it.y0 - pad && b.y <= it.y1 + pad);
+    const blocos = await paBlocosTexto();
+    item = blocos.find(it => b.x >= it.x0 - pad && b.x <= it.x1 + pad && b.y >= it.y0 - pad && b.y <= it.y1 + pad);
     if (!item) { toast('Toque em cima de um texto marcado a azul, ou arraste por cima da zona que quer mudar.'); return; }
+    if (p.r === 0) return paTrocarBloco(item, blocos);
   }
   let txt, cores;
   if (item) {
@@ -13286,6 +13407,39 @@ async function paTrocarTexto(x, y, x1, y1) {
     if (m.w > o.w) { o.w = m.w; paDesenhar(); }
   }
 }
+// Muda um parágrafo do documento: caixa com a mesma largura, a mesma letra e o texto a passar
+// sozinho para a linha seguinte; no fim, tapa o original e escreve o novo no mesmo sítio
+async function paTrocarBloco(bl, blocos) {
+  const p = pe.paginas[pa.idx], BW = pa.BW;
+  const cores = paCoresZona(bl.x0, bl.y0, bl.x1, bl.y1);
+  const pad = bl.fh * 0.08, X0 = bl.x0 - pad, Y0 = bl.y0 - pad, W = bl.x1 - bl.x0 + pad * 2, H0 = bl.y1 - bl.y0 + pad * 2;
+  const negrito = bl.bold || (bl.fh > 9 && bl.linhas.length === 1 && cores.tinta > 0.2);
+  // espaço livre por baixo (até ao texto seguinte nessa coluna, ou ao fundo da página)
+  const abaixo = blocos.filter(c => c !== bl && c.y0 > bl.y1 - bl.fh * 0.2 && c.x0 < bl.x1 && c.x1 > bl.x0).map(c => c.y0);
+  const fundo = Math.min(pa.BH - bl.fh * 0.5, ...abaixo);
+  // uma só linha: pode alargar até ao texto à direita ou à margem direita do texto da página
+  const umaLinha = bl.linhas.length === 1;
+  const margem = Math.max(bl.x1, ...blocos.map(c => c.x1), pa.BW * 0.85);
+  const aDireita = blocos.filter(c => c !== bl && c.x0 >= bl.x1 - bl.fh * 0.2 && c.y0 < bl.y1 && c.y1 > bl.y0).map(c => c.x0 - bl.fh * 0.6);
+  const limDir = Math.min(margem, pa.BW - bl.fh * 0.5, ...aDireita);
+  const o = { t: 'troca', wrap: true, txt: bl.str, fs: bl.fh / BW, fs0: bl.fh / BW, bold: negrito, cor: cores.texto, fundo: cores.fundo,
+    entre: bl.entre, alinha: bl.alinha, padx: pad / BW, asc: (bl.linhas[0].base - Y0) / BW, descB: (Y0 + H0 - bl.linhas[bl.linhas.length - 1].base) / BW,
+    w: W / BW, h: H0 / BW, h0: H0 / BW, w0: W / BW, hMax: Math.max(H0, fundo - Y0 - pad) / BW,
+    ...(umaLinha ? { wMax: Math.max(W, limDir - X0 + pad) / BW } : {}) };
+  if (bl.fonte) o.fonte = Object.assign({}, bl.fonte, { bold: bl.fonte.bold || negrito });
+  o.cx = (X0 + W / 2) / BW; o.cy = (Y0 + H0 / 2) / pa.BH;
+  const a = paBaseParaVista(X0, Y0), b = paBaseParaVista(X0 + W, Y0 + H0);
+  const kv = Math.abs(b.x - a.x) / W;
+  const txt = await paEscrever({ r: { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(b.x - a.x), h: Math.abs(b.y - a.y) }, quebra: true, pad: pad * kv, wMax: o.wMax ? o.wMax * BW * kv : 0,
+    txt: bl.str, fs: bl.fh * Math.abs(b.x - a.x) / W, cor: cores.texto, fundo: cores.fundo, bold: negrito, fonte: o.fonte, alinha: bl.alinha === 'justify' ? 'justify' : bl.alinha, entre: bl.entre, titulo: 'Mudar texto' });
+  if (txt == null || txt.replace(/\s+$/, '') === bl.str) return;
+  o.txt = txt.replace(/\s+$/, '');
+  paGuardarHist();
+  o.id = paId(); o.r = 0;
+  paAjustarBloco(o);
+  (p.anot = p.anot || []).push(o); pa.sel = o.id; paMudou();
+  if (o.fs < o.fs0 * 0.995) toast('O texto novo é maior: a letra ficou um pouco mais pequena para caber no mesmo espaço.');
+}
 // Escrever diretamente no documento (como no Adobe): uma caixa de texto aparece por cima do sítio,
 // com a mesma letra, cor e fundo. Enter ou tocar fora confirma; Esc cancela.
 // r = retângulo na vista (px do canvas); fs = tamanho da letra (px do canvas). Se não der (página rodada), usa a janela.
@@ -13312,9 +13466,23 @@ function paEscrever(o) {
     if (o.alinha) ta.style.textAlign = o.alinha;
     ta.style.setProperty('-webkit-text-fill-color', o.cor || '#111', 'important');
     ta.style.setProperty('color', o.cor || '#111', 'important');
+    if (o.quebra) { // parágrafo: largura fixa, o texto passa sozinho para a linha seguinte
+      ta.classList.add('pa-inline-par');
+      ta.style.width = (o.r.w * k / esc) + 'px'; ta.style.minWidth = '0px';
+      const padPx = Math.max(1, (o.pad || 0) * k / esc);
+      ta.style.paddingLeft = ta.style.paddingRight = padPx + 'px';
+      ta.style.width = Math.max(20, o.r.w * k / esc - padPx * 2) + 'px';
+    }
+    const medir = paMedirTexto.g || (paMedirTexto.g = document.createElement('canvas').getContext('2d'));
     const ajustar = () => {
-      ta.style.width = '0px'; ta.style.width = Math.max(parseFloat(ta.style.minWidth), ta.scrollWidth + fs * 0.6) + 'px';
-      ta.style.height = 'auto'; ta.style.height = Math.max(fs * 1.3, ta.scrollHeight) + 'px';
+      if (!o.quebra) { ta.style.width = '0px'; ta.style.width = Math.max(parseFloat(ta.style.minWidth), ta.scrollWidth + fs * 0.6) + 'px'; }
+      else if (o.wMax) { // uma linha: cresce para a direita até ao limite, depois passa para baixo
+        const padPx = parseFloat(ta.style.paddingLeft) || 0;
+        medir.font = getComputedStyle(ta).font;
+        const larg = Math.max(...ta.value.split('\n').map(l => medir.measureText(l).width)) + fs * 0.3;
+        ta.style.width = Math.max(o.r.w * k / esc - padPx * 2, Math.min(o.wMax * k / esc - padPx * 2, larg)) + 'px';
+      }
+      ta.style.height = 'auto'; ta.style.height = Math.max(fs * 1.3, o.quebra ? o.r.h * k / esc : 0, ta.scrollHeight) + 'px';
     };
     let feito = false;
     const fim = v => { if (feito) return; feito = true; ta.remove(); pa.escrita = null; res(v); };
@@ -13373,6 +13541,7 @@ function paMudarTexto(o, muda) {
   const k = paCaixaVista(o), cs = Math.cos(k.ang), sn = Math.sin(k.ang);
   const tlx = k.cx + (-k.w / 2) * cs - (-k.h / 2) * sn, tly = k.cy + (-k.w / 2) * sn + (-k.h / 2) * cs;
   muda(o);
+  if (o.wrap) { const f0 = o.fs; o.fs0 = o.fs; paAjustarBloco(o); if (o.fs !== f0) o.fs0 = f0; return paMudou(); }
   const m = paMedirTexto(o, pa.BW);
   if (o.t === 'troca') { o.w = Math.max(o.w0 || o.w, m.w - o.fs * 0.4 + (o.padx || 0) * 2); o.h = Math.max(o.h0 || o.h, m.h); }
   else { o.w = m.w; o.h = m.h; }
@@ -13466,7 +13635,7 @@ function paDesenhar() {
   if (pa.ferr === 'editar' && pa.itens && pa.itens.idx === pa.idx) {
     g.save(); g.fillStyle = 'rgba(26,115,232,0.10)'; g.strokeStyle = 'rgba(26,115,232,0.55)'; g.lineWidth = Math.max(1, cv.width / 900);
     const trocas = (pe.paginas[pa.idx].anot || []).filter(o => o.t === 'troca' && o.r === 0);
-    pa.itens.lista.forEach(it => {
+    (pe.paginas[pa.idx].r === 0 ? (pa.itens.blocos || (pa.itens.blocos = paBlocos(pa.itens.lista))) : pa.itens.lista).forEach(it => {
       const mx = (it.x0 + it.x1) / 2 / pa.BW, my = (it.y0 + it.y1) / 2 / pa.BH;
       if (trocas.some(o => Math.abs(mx - o.cx) * pa.BW <= o.w * pa.BW / 2 && Math.abs(my - o.cy) * pa.BH <= o.h * pa.BW / 2)) return; // já trocado
       const a = paBaseParaVista(it.x0, it.y0), b = paBaseParaVista(it.x1, it.y1);
@@ -13560,6 +13729,13 @@ async function paEditarTexto() {
   const o = paObjSel(); if (!o || (o.t !== 'texto' && o.t !== 'troca')) return;
   const k0 = paCaixaVista(o), rod = Math.abs(Math.sin(k0.ang)) > 0.01 || Math.cos(k0.ang) < 0;
   const rect = { x: k0.cx - k0.w / 2, y: k0.cy - k0.h / 2, w: k0.w, h: k0.h };
+  if (o.t === 'troca' && o.wrap) {
+    const txt = await paEscrever({ r: rect, rodado: rod, quebra: true, pad: (o.padx || 0) * pa.BW * k0.w / (o.w * pa.BW), wMax: o.wMax ? o.wMax * pa.BW * k0.w / (o.w * pa.BW) : 0, txt: o.txt, fs: o.fs * pa.BW * k0.w / (o.w * pa.BW), cor: o.cor, fundo: o.fundo, bold: o.bold, italic: o.italic, familia: o.familia, sub: o.sub, alinha: o.alinha, entre: o.entre, fonte: o.fonte, titulo: 'Mudar texto' });
+    if (txt == null || txt.replace(/\s+$/, '') === o.txt) return;
+    paGuardarHist(); o.txt = txt.replace(/\s+$/, '');
+    paAjustarBloco(o);
+    return paMudou();
+  }
   if (o.t === 'troca') {
     const txt = await paEscrever({ r: rect, rodado: rod, txt: o.txt, fs: o.fs * pa.BW, cor: o.cor, fundo: o.fundo, bold: o.bold, italic: o.italic, familia: o.familia, sub: o.sub, alinha: o.alinha, entre: o.entre, fonte: o.fonte, titulo: 'Mudar texto' }); if (txt == null || txt === o.txt) return;
     paGuardarHist(); o.txt = txt.replace(/\s+$/, '');
@@ -13741,7 +13917,8 @@ function paLigar() {
     } else if (a.tipo === 'tam') {
       const l = paLocal(a.o, x, y), livre = a.o.t === 'destacar' || a.o.t === 'ret' || a.o.t === 'corretor' || a.o.t === 'tapar';
       const fx = Math.max(0.15, (Math.abs(l.x) * 2 - 12) / a.k0.w), fy = Math.max(0.15, (Math.abs(l.y) * 2 - 12) / a.k0.h);
-      if (livre) { a.o.w = a.w0 * fx; a.o.h = a.h0 * fy; }
+      if (a.o.wrap) { a.o.w = Math.max(a.o.w0 || a.w0 * 0.3, a.w0 * fx); a.o.hMax = 0; a.o.fs = a.o.fs0 = a.fs0; paAjustarBloco(a.o); } // nunca mais estreito do que o original (continua a tapá-lo)
+      else if (livre) { a.o.w = a.w0 * fx; a.o.h = a.h0 * fy; }
       else { const f = Math.max(fx, fy); a.o.w = a.w0 * f; a.o.h = a.h0 * f; if (a.fs0) a.o.fs = a.fs0 * f; if (a.pts0) a.o.pts = a.pts0.map(([px, py]) => [px * f, py * f]); }
       pe.alterado = true;
     } else if (a.pts) a.pts.push([x, y]);
