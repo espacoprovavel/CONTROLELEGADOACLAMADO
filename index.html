@@ -703,6 +703,12 @@ footer strong { color: var(--ink); }
 body.px-dragging .px-dropbar { display: flex; }
 .px-drop-chip { padding: 8px 14px; border-radius: 8px; background: #eef3fa; border: 1px solid var(--line); }
 .px-drop-hover { outline: 3px solid var(--gold); outline-offset: 2px; background: #fff8e1 !important; }
+/* enquanto se arrasta: as pastas onde se pode largar ficam marcadas */
+body.px-dragging #pxContent .px-tile[data-px-drop], body.px-dragging #edContent .px-tile[data-ed-drop] { outline: 2px dashed var(--accent); outline-offset: 2px; }
+body.px-dragging .px-crumbs [data-px-drop], body.px-dragging .px-crumbs [data-ed-drop] { outline: 2px dashed var(--accent); outline-offset: 2px; border-radius: 6px; background: #eef4ff; }
+.toast.toast-acao { display: flex; align-items: center; gap: 14px; pointer-events: auto; }
+.toast.toast-acao button { flex-shrink: 0; border: none; background: none; color: #ffd76a; font: inherit; font-weight: 700; cursor: pointer; padding: 4px 2px; text-decoration: underline; }
+.px-drag-img { position: fixed; top: -100px; left: -400px; padding: 8px 14px; border-radius: 10px; background: #0b2545; color: #fff; font: 600 13px/1.2 Inter, Arial, sans-serif; box-shadow: 0 6px 18px rgba(0,0,0,.25); }
 .px-grid-sub { justify-content: start; margin-top: 4px; grid-template-columns: repeat(auto-fill, minmax(170px, 200px)); gap: 14px; }
 .px-grid-sub .px-tile { min-height: 132px; padding: 16px 10px 14px; }
 .px-grid-sub .px-folder-ico { width: 58px; height: 47px; }
@@ -1075,6 +1081,9 @@ footer .ver { color: #9ca3af; }
 @container (max-width: 1060px) { .vw-btn.vw-acao { width: 32px; padding: 0; } .vw-lbl { display: none; } }
 @media (max-width: 760px) { .vw-btn.vw-acao { width: 32px; padding: 0; } .vw-lbl { display: none; } }
 .vw-zoom[hidden] { display: none; }
+.vw-btn.vw-pct { width: auto; min-width: 52px; padding: 0 8px; font: inherit; font-size: 12.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.vw-body.vw-pdf.vw-mao { cursor: grab; }
+.vw-body.vw-pdf.vw-mao.vw-a-puxar { cursor: grabbing; user-select: none; }
 .vw-pag { font-size: 12.5px; color: var(--ink-soft); min-width: 46px; text-align: center; font-variant-numeric: tabular-nums; }
 .vw-body.vw-pdf { display: block; padding: 8px; background: #e9ebef; touch-action: pan-x pan-y; -webkit-overflow-scrolling: touch; }
 .pdfv { width: max-content; min-width: 100%; display: flex; flex-direction: column; gap: 10px; padding-bottom: 8px; transform-origin: top center; }
@@ -1237,6 +1246,13 @@ footer .ver { color: #9ca3af; }
 .pa-palco.pa-zoom { overflow: auto; align-items: flex-start; justify-content: flex-start; -webkit-overflow-scrolling: touch; }
 .pa-palco.pa-zoom #paCanvas { margin: auto; flex-shrink: 0; }
 .pa-zoomtxt { min-width: 42px; text-align: center; font-size: 12.5px; color: rgba(255,255,255,0.8); font-variant-numeric: tabular-nums; }
+.pa-zoomflut { display: none; position: fixed; right: 22px; bottom: 22px; z-index: 30; background: #fff; border: 1px solid #d0d7e2; border-radius: 12px; box-shadow: 0 8px 22px rgba(0,0,0,.25); overflow: hidden; }
+.pa-zoomflut button { border: none; background: #fff; color: #111827; font: inherit; font-size: 18px; font-weight: 600; min-width: 42px; height: 40px; padding: 0 10px; cursor: pointer; }
+.pa-zoomflut button[data-pa-z="fit"] { font-size: 13px; min-width: 64px; border-left: 1px solid #e5e7eb; border-right: 1px solid #e5e7eb; font-variant-numeric: tabular-nums; }
+.pa-zoomflut button:hover { background: #eef4ff; }
+.pa-zoomflut button:disabled { opacity: .35; cursor: default; background: #fff; }
+@media (min-width: 761px) and (pointer: fine) { #peAnot:not([hidden]) .pa-zoomflut { display: flex; } }
+.pa-palco.pa-mao, .pa-palco.pa-mao #paCanvas { cursor: grab !important; }
 .pa-palco { flex: 1; min-height: 0; position: relative; display: flex; align-items: center; justify-content: center; padding: 6px 12px; overflow: hidden; }
 #paCanvas { max-width: 100%; max-height: 100%; background: #fff; border-radius: 3px; box-shadow: 0 20px 50px -12px rgba(0,0,0,0.7); touch-action: none; cursor: crosshair; -webkit-touch-callout: none; }
 .pa-dica { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); padding: 6px 14px; border-radius: 999px; background: rgba(10,12,15,0.72); color: rgba(255,255,255,0.9); font-size: 12.5px; white-space: nowrap; pointer-events: none; max-width: 94%; overflow: hidden; text-overflow: ellipsis; }
@@ -1874,6 +1890,7 @@ footer .ver { color: #9ca3af; }
         <div class="vw-zoom" id="viewerZoom" hidden>
           <button type="button" class="vw-btn" id="viewerMenos" aria-label="Diminuir" title="Diminuir"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 12h12"/></svg></button>
           <span class="vw-pag" id="viewerPag">1 / 1</span>
+          <button type="button" class="vw-btn vw-pct" id="viewerZoomPct" title="Zoom: página inteira, largura, 100%…" aria-label="Escolher o zoom">100%</button>
           <button type="button" class="vw-btn" id="viewerMaisZoom" aria-label="Aumentar" title="Aumentar"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 6v12M6 12h12"/></svg></button>
         </div>
         <button type="button" class="vw-btn vw-acao" id="viewerRodar" aria-label="Rodar" title="Rodar 90°" hidden><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg><span class="vw-lbl">Rodar</span></button>
@@ -2196,6 +2213,11 @@ footer .ver { color: #9ca3af; }
       <button type="button" class="sc-txtbtn sc-txtbtn-forte" id="paConcluir">Concluir</button>
     </div>
     <div class="pa-palco" id="paPalco"><canvas id="paCanvas"></canvas><div class="pa-dica" id="paDica"></div></div>
+    <div class="pa-zoomflut" id="paZoomFlut" role="group" aria-label="Zoom">
+      <button type="button" data-pa-z="-" title="Afastar (Ctrl −)" aria-label="Afastar">−</button>
+      <button type="button" data-pa-z="fit" id="paZoomFlutTxt" title="Ver a página inteira (Ctrl 0)">100%</button>
+      <button type="button" data-pa-z="+" title="Aproximar (Ctrl +)" aria-label="Aproximar">+</button>
+    </div>
     <aside class="pa-lado">
     <div class="pa-formatar" id="paFormatar">
       <div class="pa-tit" id="paFormTit">Formatar texto</div>
@@ -2666,6 +2688,28 @@ function toast(msg, isErr) {
   el.textContent = msg;
   wrap.appendChild(el);
   setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 320); }, 3600);
+}
+// Imagem que acompanha o rato ao arrastar ficheiros ("3 ficheiros")
+function arrastarImagem(ev, texto) {
+  try {
+    const el = document.createElement('div'); el.className = 'px-drag-img'; el.textContent = texto;
+    document.body.appendChild(el);
+    ev.dataTransfer.setDragImage(el, 16, 16);
+    setTimeout(() => el.remove(), 0);
+  } catch (e) { /* navegador sem suporte */ }
+}
+// Aviso com um botão (ex.: "Anular" depois de mover); fica mais tempo à vista
+function toastAcao(msg, rotulo, fn) {
+  const wrap = document.getElementById('toastWrap');
+  const el = document.createElement('div');
+  el.className = 'toast toast-acao';
+  const t = document.createElement('span'); t.textContent = msg;
+  const b = document.createElement('button'); b.type = 'button'; b.textContent = rotulo;
+  let feito = false;
+  const sair = () => { el.classList.add('out'); setTimeout(() => el.remove(), 320); };
+  b.addEventListener('click', () => { if (feito) return; feito = true; sair(); fn(); });
+  el.append(t, b); wrap.appendChild(el);
+  setTimeout(sair, 7000);
 }
 // Pede um texto numa janela da app (a caixa "prompt" do navegador não aparece em alguns telemóveis)
 // o: { titulo, texto, rotulo, valor, placeholder, botao, sugestoes }  →  Promise<string|null>
@@ -3802,7 +3846,11 @@ async function mostrarPdf(blob, body) {
     leitor.paginas.push({ wrap: w, n, page: null, escala: 0, feito: 0 });
   }
   document.getElementById('viewerZoom').hidden = false;
+  leitor.ajuste = usarLeitorPdf() ? 'largura' : 'auto';
+  leitor.zoom = await leitorZoomAjuste(leitor.ajuste);
   await leitorLayout();
+  leitorMostrarPct();
+  body.classList.toggle('vw-mao', body.scrollHeight > body.clientHeight + 2);
   const meu = leitor;
   meu.obs = new IntersectionObserver(ents => ents.forEach(e => { if (e.isIntersecting && leitor === meu) desenharPagina(+e.target.dataset.n); }), { root: body, rootMargin: '800px 0px' });
   meu.paginas.forEach(p => meu.obs.observe(p.wrap));
@@ -3854,25 +3902,50 @@ function leitorPaginaAtual() {
   leitor.paginas.forEach(p => { if (p.wrap.getBoundingClientRect().top <= meio) atual = p.n; });
   document.getElementById('viewerPag').textContent = `${atual} / ${leitor.paginas.length}`;
 }
-async function leitorZoom(z) {
+// zoom = vezes a "largura da janela" (1 = a página ocupa a largura toda)
+const LEITOR_ZMIN = 0.15, LEITOR_ZMAX = 8, PX_POR_PT = 96 / 72;
+// ajuste automático: 'largura', 'pagina' (página inteira à vista) ou 'auto' (computador: largura até ~900px)
+async function leitorZoomAjuste(modo) {
+  if (!leitor) return 1;
+  const body = document.getElementById('viewerBody'), p = leitor.paginas[0];
+  if (!p.page) p.page = await leitor.pdf.getPage(1);
+  const v = p.page.getViewport({ scale: 1 }), larg = Math.max(200, body.clientWidth - 16);
+  if (modo === 'pagina') return Math.min(1, (body.clientHeight - 20) / (v.height * larg / v.width));
+  if (modo === 'auto') return Math.min(1, 900 / larg);
+  return 1;
+}
+// zoom em percentagem verdadeira (100% = tamanho real do papel)
+function leitorZoomZ(pct) { const p = leitor.paginas[0], body = document.getElementById('viewerBody'); const w = p.page ? p.page.getViewport({ scale: 1 }).width : 595; return pct / 100 * PX_POR_PT * w / Math.max(200, body.clientWidth - 16); }
+function leitorPct() { const p = leitor && leitor.paginas[0]; return p && p.escala ? Math.round(p.escala / PX_POR_PT * 100) : 100; }
+function leitorMostrarPct() { const b = document.getElementById('viewerZoomPct'); if (b) b.textContent = leitorPct() + '%'; }
+// ancora: ponto do ecrã que fica no mesmo sítio (rato); sem ancora, o centro
+async function leitorZoom(z, ancora, modo) {
   if (!leitor) return;
   const body = document.getElementById('viewerBody');
-  z = Math.max(1, Math.min(4, z));
-  if (Math.abs(z - leitor.zoom) < 0.01) return;
-  const rv = body.scrollHeight ? (body.scrollTop + body.clientHeight / 2) / body.scrollHeight : 0;
-  const rh = body.scrollWidth ? (body.scrollLeft + body.clientWidth / 2) / body.scrollWidth : 0.5;
+  z = Math.max(LEITOR_ZMIN, Math.min(LEITOR_ZMAX, z));
+  leitor.ajuste = modo || null;
+  if (Math.abs(z - leitor.zoom) < 0.005) { leitorMostrarPct(); return; }
+  const r = body.getBoundingClientRect();
+  const ax = ancora ? ancora.x - r.left : body.clientWidth / 2, ay = ancora ? ancora.y - r.top : body.clientHeight / 2;
+  const rv = body.scrollHeight ? (body.scrollTop + ay) / body.scrollHeight : 0;
+  const rh = body.scrollWidth ? (body.scrollLeft + ax) / body.scrollWidth : 0.5;
   leitor.zoom = z;
   await leitorLayout();
-  body.scrollTop = Math.max(0, rv * body.scrollHeight - body.clientHeight / 2);
-  body.scrollLeft = Math.max(0, rh * body.scrollWidth - body.clientWidth / 2);
+  body.scrollTop = Math.max(0, rv * body.scrollHeight - ay);
+  body.scrollLeft = Math.max(0, rh * body.scrollWidth - ax);
   leitorPaginaAtual();
+  leitorMostrarPct();
+  body.classList.toggle('vw-mao', body.scrollWidth > body.clientWidth + 2 || body.scrollHeight > body.clientHeight + 2);
 }
-function leitorPasso(dir) {
+function leitorPasso(dir, ancora) {
   if (!leitor) return;
-  const z = leitor.zoom;
-  const prox = dir > 0 ? PDF_ZOOMS.find(x => x > z + 0.01) : [...PDF_ZOOMS].reverse().find(x => x < z - 0.01);
-  leitorZoom(prox || (dir > 0 ? 4 : 1));
+  // passos em percentagem verdadeira, como no Adobe
+  const PASSOS = [25, 33, 50, 67, 75, 100, 125, 150, 200, 300, 400, 600];
+  const atual = leitorPct();
+  const prox = dir > 0 ? PASSOS.find(x => x > atual + 1) : [...PASSOS].reverse().find(x => x < atual - 1);
+  leitorZoom(leitorZoomZ(prox || (dir > 0 ? 600 : 25)), ancora);
 }
+async function leitorAjustar(modo) { if (leitor) leitorZoom(await leitorZoomAjuste(modo), null, modo); }
 function ligarLeitorPdf() {
   const body = document.getElementById('viewerBody');
   body.addEventListener('scroll', () => { if (leitor) leitorPaginaAtual(); }, { passive: true });
@@ -3898,8 +3971,50 @@ function ligarLeitorPdf() {
   document.getElementById('viewerImprimir').addEventListener('click', () => { if (vwDoc) imprimirDocumento(vwDoc.url, vwDoc.fmt); });
   document.getElementById('pdCancelar').addEventListener('click', () => { partilhaPronta = null; closeModal('partilhaModal'); });
   document.getElementById('pdFechar').addEventListener('click', () => { partilhaPronta = null; closeModal('partilhaModal'); });
-  // toque duplo: aproxima / volta à página inteira
-  body.addEventListener('dblclick', ev => { if (leitor && ev.target.closest('.pdfv-pag')) leitorZoom(leitor.zoom > 1 ? 1 : 2); });
+  document.getElementById('viewerZoomPct').addEventListener('click', ev => {
+    if (!leitor) return;
+    const r = ev.currentTarget.getBoundingClientRect(), pct = n => ({ label: n + '%', fn: () => leitorZoom(leitorZoomZ(n)) });
+    abrirMenuContexto(r.left, r.bottom + 6, [{ titulo: 'Zoom' },
+      { label: 'Página inteira', fn: () => leitorAjustar('pagina') }, { label: 'Ajustar à largura', fn: () => leitorAjustar('largura') }, '-',
+      pct(50), pct(75), pct(100), pct(125), pct(150), pct(200), pct(300), pct(400)]);
+  });
+  // Ctrl + roda do rato (ou dois dedos no touchpad): zoom no sítio do rato
+  let rodaAcum = 0, rodaT = null, rodaPt = null;
+  body.addEventListener('wheel', ev => {
+    if (!leitor || !(ev.ctrlKey || ev.metaKey)) return;
+    ev.preventDefault();
+    rodaAcum += ev.deltaY; rodaPt = { x: ev.clientX, y: ev.clientY };
+    if (rodaT) return;
+    rodaT = setTimeout(() => { const f = Math.exp(-rodaAcum * 0.0025); rodaAcum = 0; rodaT = null; if (leitor) leitorZoom(leitor.zoom * f, rodaPt); }, 60);
+  }, { passive: false });
+  // Ctrl + / Ctrl − / Ctrl 0 com o documento aberto (em vez do zoom da página toda)
+  document.addEventListener('keydown', ev => {
+    if (!leitor || !(ev.ctrlKey || ev.metaKey) || !document.getElementById('viewerModal').classList.contains('open')) return;
+    if (ev.key === '+' || ev.key === '=') { ev.preventDefault(); leitorPasso(1); }
+    else if (ev.key === '-' || ev.key === '_') { ev.preventDefault(); leitorPasso(-1); }
+    else if (ev.key === '0') { ev.preventDefault(); leitorAjustar('pagina'); }
+  });
+  // arrastar a página com o rato (mão), quando é maior do que a janela
+  let puxar = null;
+  body.addEventListener('pointerdown', ev => {
+    if (!leitor || ev.pointerType !== 'mouse' || ev.button !== 0 || !ev.target.closest('.pdfv')) return;
+    if (body.scrollWidth <= body.clientWidth + 2 && body.scrollHeight <= body.clientHeight + 2) return;
+    puxar = { x: ev.clientX, y: ev.clientY, sl: body.scrollLeft, st: body.scrollTop, mexeu: false };
+    body.classList.add('vw-a-puxar');
+  });
+  window.addEventListener('pointermove', ev => {
+    if (!puxar) return;
+    const dx = ev.clientX - puxar.x, dy = ev.clientY - puxar.y;
+    if (Math.abs(dx) + Math.abs(dy) > 3) puxar.mexeu = true;
+    body.scrollLeft = puxar.sl - dx; body.scrollTop = puxar.st - dy;
+  });
+  window.addEventListener('pointerup', () => { if (puxar) { puxar = null; body.classList.remove('vw-a-puxar'); } });
+  // duplo clique / toque duplo: aproxima no sítio (200%) / volta ao tamanho inicial
+  body.addEventListener('dblclick', ev => {
+    if (!leitor || !ev.target.closest('.pdfv-pag')) return;
+    if (leitorPct() < 190) leitorZoom(leitorZoomZ(200), { x: ev.clientX, y: ev.clientY });
+    else leitorAjustar(usarLeitorPdf() ? 'largura' : 'auto');
+  });
   // dois dedos: zoom
   let pinch = null;
   const dist = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
@@ -3908,7 +4023,7 @@ function ligarLeitorPdf() {
     if (!pinch || ev.touches.length !== 2) return;
     ev.preventDefault();
     pinch.r = dist(ev.touches) / pinch.d0;
-    const cont = body.querySelector('.pdfv'); if (cont) cont.style.transform = `scale(${Math.max(1 / pinch.z0, Math.min(4 / pinch.z0, pinch.r))})`;
+    const cont = body.querySelector('.pdfv'); if (cont) cont.style.transform = `scale(${Math.max(LEITOR_ZMIN / pinch.z0, Math.min(LEITOR_ZMAX / pinch.z0, pinch.r))})`;
   }, { passive: false });
   body.addEventListener('touchend', ev => {
     if (!pinch || ev.touches.length >= 2) return;
@@ -3917,7 +4032,10 @@ function ligarLeitorPdf() {
     leitorZoom(z);
   });
   let tRes = null;
-  window.addEventListener('resize', () => { if (!leitor) return; clearTimeout(tRes); tRes = setTimeout(leitorLayout, 200); });
+  // janela mudou de tamanho: mantém o ajuste escolhido (página inteira / largura)
+  const refazer = () => { if (!leitor) return; clearTimeout(tRes); tRes = setTimeout(async () => { if (!leitor) return; if (leitor.ajuste) leitor.zoom = await leitorZoomAjuste(leitor.ajuste); await leitorLayout(); leitorMostrarPct(); }, 150); };
+  window.addEventListener('resize', refazer);
+  if (window.ResizeObserver) new ResizeObserver(refazer).observe(body);
 }
 
 // Imprimir um PDF ou uma foto (abre a janela de impressão do navegador)
@@ -3966,7 +4084,8 @@ function viewDocument(url, format, filename, opcoes) {
       .then(async blob => {
         if (vwDoc && vwDoc.url === url) vwDoc.blob = blob;
         // telemóvel/tablet: leitor próprio (páginas inteiras); se falhar, usa o do navegador
-        if (usarLeitorPdf()) { try { await mostrarPdf(blob, body); return; } catch (e) { console.warn('Leitor de PDF:', e); fecharLeitor(); } }
+        // leitor da app (com zoom fácil) no telemóvel e no computador; se falhar, usa o do navegador
+        try { await mostrarPdf(blob, body); return; } catch (e) { console.warn('Leitor de PDF:', e); fecharLeitor(); }
         viewerObjectUrl = URL.createObjectURL(blob); body.innerHTML = `<iframe src="${viewerObjectUrl}" title="${escapeHtml(filename)}"></iframe>`;
       })
       .catch(() => {
@@ -6611,14 +6730,15 @@ function pxAbrirMover(emp, docs) {
   openModal('pxMoverModal');
 }
 // Move um ou vários ficheiros para a subpasta "destino" ('' = pasta principal)
-async function pxMoverVarios(emp, docs, destino) {
+async function pxMoverVarios(emp, docs, destino, arrastado) {
   if (!isEditor()) { toast('Sem permissões para mover ficheiros.', true); return false; }
   const subs = pxSubpastas(emp);
   const pastaDe = d => (d.pasta && subs.includes(d.pasta) ? d.pasta : '');
   const mover = docs.filter(d => pastaDe(d) !== destino);
   if (!mover.length) { toast('Os ficheiros já estão nessa pasta.'); return false; }
   const alvo = destino ? `a pasta "${destino}"` : 'a pasta principal';
-  if (!confirm(mover.length === 1 ? `Mover "${docFullName(mover[0])}" para ${alvo}?` : `Mover ${mover.length} ficheiros para ${alvo}?`)) return false;
+  if (!arrastado && !confirm(mover.length === 1 ? `Mover "${docFullName(mover[0])}" para ${alvo}?` : `Mover ${mover.length} ficheiros para ${alvo}?`)) return false;
+  const antes = mover.map(d => ({ id: d.id, pasta: pastaDe(d) }));
   showOverlay('A mover…');
   try {
     for (let i = 0; i < mover.length; i += 400) {
@@ -6632,7 +6752,18 @@ async function pxMoverVarios(emp, docs, destino) {
     }
     logAudit('document_move', emp.id, `${emp.nome}: ${mover.length} ficheiro(s) → ${destino || 'pasta principal'}`);
     pxSelecionados.clear(); pxModoSel = false;
-    toast(mover.length === 1 ? 'Ficheiro movido.' : `${mover.length} ficheiros movidos.`);
+    const msg = (mover.length === 1 ? 'Ficheiro movido' : `${mover.length} ficheiros movidos`) + ` para ${destino ? '"' + pxSubNome(destino) + '"' : 'a pasta principal'}.`;
+    toastAcao(msg, 'Anular', async () => {
+      try {
+        for (let i = 0; i < antes.length; i += 400) {
+          const b = db.batch();
+          antes.slice(i, i + 400).forEach(x => b.update(db.collection('funcionarios').doc(emp.id).collection('documentos').doc(x.id), x.pasta ? { pasta: x.pasta } : { pasta: firebase.firestore.FieldValue.delete() }));
+          await b.commit();
+        }
+        logAudit('document_move', emp.id, `${emp.nome}: mover anulado (${antes.length} ficheiro(s))`);
+        toast('Anulado: os ficheiros voltaram ao sítio.');
+      } catch (err) { toast('Erro ao anular: ' + friendlyError(err), true); }
+    });
     return true;
   } catch (err) { toast('Erro ao mover: ' + friendlyError(err), true); return false; }
   finally { hideOverlay(); }
@@ -6935,9 +7066,11 @@ function renderPastas() {
       partes.forEach((nm, i) => { pxCrumbs.push({ scope, pais, empresa, fabrica, funcId, sub: partes.slice(0, i + 1).join(PX_SUB_SEP) }); labels.push(nm); });
     }
   }
+  // dentro da pasta de um colaborador: o nome dele e as pastas de cima também aceitam ficheiros arrastados
+  const crumbDrop = i => { const c = pxCrumbs[i]; return isEditor() && funcId && c && c.funcId === funcId ? ` data-px-drop="${escapeHtml(c.sub || '')}"` : ''; };
   const crumbsHtml = labels.map((l, i) => i === labels.length - 1
     ? `<span class="cur">${escapeHtml(l)}</span>`
-    : `<button type="button" data-px-crumb="${i}">${escapeHtml(l)}</button><span class="sep">›</span>`).join('');
+    : `<button type="button" data-px-crumb="${i}"${crumbDrop(i)}>${escapeHtml(l)}</button><span class="sep">›</span>`).join('');
 
   let actions = '', body = '';
   pxItems = [];
@@ -7193,6 +7326,7 @@ function pxLigarEventos(root) {
     const id = row.dataset.pxDrag;
     pxArrastar = pxSelecionados.has(id) ? [...pxSelecionados] : [id];
     try { ev.dataTransfer.effectAllowed = 'move'; ev.dataTransfer.setData('text/plain', pxArrastar.join(',')); } catch (e) { /* navegador sem suporte */ }
+    arrastarImagem(ev, pxArrastar.length === 1 ? (pxDocPorId(id) ? docFullName(pxDocPorId(id)) : '1 ficheiro') : `${pxArrastar.length} ficheiros`);
     // mostrar a faixa logo a seguir: alterar a página dentro do dragstart cancela o arrastar no Chrome
     setTimeout(() => { if (pxArrastar) document.body.classList.add('px-dragging'); }, 0);
   });
@@ -7219,8 +7353,8 @@ function pxLigarEventos(root) {
     const emp = employees.find(x => x.id === pxPath.funcId);
     const docs = ids.map(pxDocPorId).filter(Boolean);
     const destino = alvo.dataset.pxDrop || '';
-    // pergunta só depois de o navegador terminar o arrastar (evita ficar "preso")
-    if (emp && docs.length) setTimeout(() => pxMoverVarios(emp, docs, destino), 0);
+    // move logo (sem pergunta) e oferece "Anular"; só depois de o navegador terminar o arrastar
+    if (emp && docs.length) setTimeout(() => pxMoverVarios(emp, docs, destino, true), 0);
   });
 }
 
@@ -10650,6 +10784,7 @@ function edLigarEventos(root) {
     if (!el) return;
     const id = el.dataset.edDrag;
     edArrastar = edSel.has(id) ? [...edSel] : [id];
+    arrastarImagem(ev, edArrastar.length === 1 ? edNome(edItem(id)) : `${edArrastar.length} itens`);
     try { ev.dataTransfer.effectAllowed = 'move'; ev.dataTransfer.setData('text/plain', edArrastar.join(',')); } catch (e) { /* navegador sem suporte */ }
     // alterar a página dentro do dragstart cancela o arrastar no Chrome: mostra a faixa logo a seguir
     setTimeout(() => { if (edArrastar) document.body.classList.add('px-dragging'); }, 0);
@@ -10674,7 +10809,7 @@ function edLigarEventos(root) {
     edArrastar = null;
     document.body.classList.remove('px-dragging');
     limparAlvos();
-    setTimeout(() => edMover(ids, destino), 0); // pergunta depois de o arrastar terminar
+    setTimeout(() => edMover(ids, destino, true), 0); // move logo (com "Anular"), depois de o arrastar terminar
   });
 }
 
@@ -10841,6 +10976,7 @@ async function edMover(ids, destino, semPerguntar) {
   if (!mover.length) { toast('Já está nessa pasta.'); return false; }
   const alvo = `"${edNome(edItem(destino))}"`;
   if (!semPerguntar && !confirm(mover.length === 1 ? `Mover "${edNome(mover[0])}" para a pasta ${alvo}?` : `Mover ${mover.length} itens para a pasta ${alvo}?`)) return false;
+  const antes = mover.map(x => ({ id: x.id, parent: edPaiDe(x) }));
   showOverlay('A mover…');
   try {
     for (let i = 0; i < mover.length; i += 400) {
@@ -10850,7 +10986,17 @@ async function edMover(ids, destino, semPerguntar) {
     }
     logAudit('empresa_docs', '', `${mover.length} item(ns) movido(s) para ${edCaminhoTxt(destino)}`);
     edSel.clear(); edModoSel = false;
-    toast(mover.length === 1 ? 'Movido.' : `${mover.length} itens movidos.`);
+    toastAcao((mover.length === 1 ? 'Movido' : `${mover.length} itens movidos`) + ` para ${alvo}.`, 'Anular', async () => {
+      try {
+        for (let i = 0; i < antes.length; i += 400) {
+          const b = db.batch();
+          antes.slice(i, i + 400).forEach(x => b.update(db.collection(ED_COL).doc(x.id), { parent: x.parent, updated_at: firebase.firestore.FieldValue.serverTimestamp() }));
+          await b.commit();
+        }
+        logAudit('empresa_docs', '', `mover anulado (${antes.length} item(ns))`);
+        toast('Anulado: voltou ao sítio.');
+      } catch (err) { toast('Erro ao anular: ' + friendlyError(err), true); }
+    });
     return true;
   } catch (err) { toast('Erro ao mover: ' + friendlyError(err), true); return false; }
   finally { hideOverlay(); }
@@ -13501,7 +13647,7 @@ function paEscrever(o) {
 }
 function paFecharEscrita(confirmar) { if (pa && pa.escrita) pa.escrita.fim(confirmar ? undefined : null); }
 // Zoom do documento no ecrã de edição (1 = página inteira)
-const PA_ZOOMS = [1, 1.5, 2, 3];
+const PA_ZOOMS = [1, 1.25, 1.5, 2, 2.5, 3, 4];
 function paAplicarZoom() {
   if (!pa) return;
   paFecharEscrita(true);
@@ -13513,7 +13659,26 @@ function paAplicarZoom() {
   }
   $pe('paZoomMenos').disabled = z === 1; $pe('paZoomMais').disabled = z === PA_ZOOMS[PA_ZOOMS.length - 1];
   $pe('paZoomTxt').textContent = Math.round(z * 100) + '%';
+  $pe('paZoomFlutTxt').textContent = Math.round(z * 100) + '%';
+  document.querySelector('#paZoomFlut [data-pa-z="-"]').disabled = z === 1;
+  document.querySelector('#paZoomFlut [data-pa-z="+"]').disabled = z === PA_ZOOMS[PA_ZOOMS.length - 1];
   paTouchAction();
+}
+function paZoomPasso(dir, ancora) {
+  if (!pa) return;
+  const i = PA_ZOOMS.indexOf(pa.zoom || 1), j = Math.max(0, Math.min(PA_ZOOMS.length - 1, (i < 0 ? 0 : i) + dir));
+  paZoomPara(PA_ZOOMS[j], ancora);
+}
+// muda o zoom mantendo no mesmo sítio o ponto do rato (ou o centro)
+function paZoomPara(z, ancora) {
+  if (!pa || z === (pa.zoom || 1)) return;
+  const pl = $pe('paPalco'), cv = $pe('paCanvas'), r0 = cv.getBoundingClientRect(), pr = pl.getBoundingClientRect();
+  const ax = ancora ? ancora.x : pr.left + pl.clientWidth / 2, ay = ancora ? ancora.y : pr.top + pl.clientHeight / 2;
+  const fx = r0.width ? (ax - r0.left) / r0.width : 0.5, fy = r0.height ? (ay - r0.top) / r0.height : 0.5;
+  pa.zoom = z; paAplicarZoom();
+  const r1 = cv.getBoundingClientRect();
+  pl.scrollLeft += (r1.left + fx * r1.width) - ax;
+  pl.scrollTop += (r1.top + fy * r1.height) - ay;
 }
 // Com zoom, um dedo arrasta a página (nas ferramentas de tocar); nas de arrastar desenha
 function paTouchAction() {
@@ -13831,8 +13996,39 @@ function paLigar() {
   $pe('paVoltar').addEventListener('click', () => { if (pa) sair(); });
   // "Concluir": espera que o texto que está a ser escrito fique guardado
   $pe('paConcluir').addEventListener('click', () => { if (!pa) return; setTimeout(() => { if (!pa) return; sair(); peAbrirGuardar(); }, 30); });
-  $pe('paZoomMenos').addEventListener('click', () => { if (!pa) return; pa.zoom = PA_ZOOMS[Math.max(0, PA_ZOOMS.indexOf(pa.zoom || 1) - 1)]; paAplicarZoom(); });
-  $pe('paZoomMais').addEventListener('click', () => { if (!pa) return; pa.zoom = PA_ZOOMS[Math.min(PA_ZOOMS.length - 1, PA_ZOOMS.indexOf(pa.zoom || 1) + 1)]; paAplicarZoom(); });
+  $pe('paZoomMenos').addEventListener('click', () => paZoomPasso(-1));
+  $pe('paZoomMais').addEventListener('click', () => paZoomPasso(1));
+  // botões de zoom por cima do documento (computador)
+  $pe('paZoomFlut').addEventListener('click', ev => {
+    const b = ev.target.closest('[data-pa-z]'); if (!b || !pa) return;
+    if (b.dataset.paZ === 'fit') paZoomPara(pa.zoom > 1 ? 1 : 2); else paZoomPasso(b.dataset.paZ === '+' ? 1 : -1);
+  });
+  // Ctrl + roda do rato (ou dois dedos no touchpad): zoom no sítio do rato
+  let paRodaAcum = 0, paRodaT = null, paRodaPt = null;
+  $pe('paPalco').addEventListener('wheel', ev => {
+    if (!pa || !(ev.ctrlKey || ev.metaKey)) return;
+    ev.preventDefault();
+    paRodaAcum += ev.deltaY; paRodaPt = { x: ev.clientX, y: ev.clientY };
+    if (paRodaT) return;
+    paRodaT = setTimeout(() => { const d = paRodaAcum; paRodaAcum = 0; paRodaT = null; if (pa && Math.abs(d) > 2) paZoomPasso(d < 0 ? 1 : -1, paRodaPt); }, 70);
+  }, { passive: false });
+  // Ctrl + / Ctrl − / Ctrl 0 no editor; barra de espaço (ou botão do meio do rato) + arrastar = mover a página com zoom
+  document.addEventListener('keydown', ev => {
+    if (!pa || $pe('peAnot').hidden || pa.escrita || /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '')) return;
+    if ((ev.ctrlKey || ev.metaKey) && (ev.key === '+' || ev.key === '=')) { ev.preventDefault(); paZoomPasso(1); }
+    else if ((ev.ctrlKey || ev.metaKey) && (ev.key === '-' || ev.key === '_')) { ev.preventDefault(); paZoomPasso(-1); }
+    else if ((ev.ctrlKey || ev.metaKey) && ev.key === '0') { ev.preventDefault(); paZoomPara(1); }
+    else if (ev.key === ' ' && (pa.zoom || 1) > 1 && !document.querySelector('.modal-backdrop.open')) { ev.preventDefault(); pa.espaco = true; $pe('paPalco').classList.add('pa-mao'); }
+  });
+  document.addEventListener('keyup', ev => { if (ev.key === ' ' && pa) { pa.espaco = false; $pe('paPalco').classList.remove('pa-mao'); } });
+  let paPuxar = null;
+  $pe('paPalco').addEventListener('pointerdown', ev => {
+    if (!pa || (pa.zoom || 1) <= 1 || !(ev.button === 1 || (pa.espaco && ev.button === 0))) return;
+    ev.preventDefault(); ev.stopPropagation();
+    const pl = $pe('paPalco'); paPuxar = { x: ev.clientX, y: ev.clientY, sl: pl.scrollLeft, st: pl.scrollTop };
+  }, true);
+  window.addEventListener('pointermove', ev => { if (!paPuxar) return; const pl = $pe('paPalco'); pl.scrollLeft = paPuxar.sl - (ev.clientX - paPuxar.x); pl.scrollTop = paPuxar.st - (ev.clientY - paPuxar.y); });
+  window.addEventListener('pointerup', () => { paPuxar = null; });
   // "Outras opções" (como no Adobe) — no telemóvel estão no "Mais…"
   const marcaDagua = async () => { const ex = pe.extras || (pe.extras = {}); const t = await pedirTexto({ titulo: 'Marca d’água', texto: 'Aparece em diagonal, em cinzento claro, em todas as páginas. Deixe vazio para tirar.', rotulo: 'Texto', valor: ex.marca || '', sugestoes: ['CÓPIA', 'CONFIDENCIAL', 'ORIGINAL', 'PAGO'] }); if (t == null) return; ex.marca = t.trim(); pe.alterado = true; paDesenhar(); };
   const outra = a => {
